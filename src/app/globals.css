@@ -1,0 +1,228 @@
+@import "tailwindcss";
+
+/*
+ * CISO COMMAND CENTER design tokens.
+ * One source of truth for color, type, radius, elevation and motion. Components use the
+ * semantic names (surface, muted, primary...) never raw hex values, so light/dark and
+ * white-label branding are token swaps.
+ */
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  /* brand */
+  --brand-blue: #2563eb;
+  --brand-navy: #0b1220;
+  --brand-cyan: #0ea5e9;
+
+  /* light theme (default) */
+  --bg: #f6f7f9;
+  --bg-subtle: #eef0f4;
+  --surface: #ffffff;
+  --surface-2: #f9fafb;
+  --surface-sunken: #f1f3f6;
+  --border: #e3e6ec;
+  --border-strong: #cdd2db;
+  --text: #0e1525;
+  --text-muted: #556074;
+  --text-faint: #8a93a3;
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --primary-soft: #e8efff;
+  --primary-fg: #ffffff;
+  --accent: #0891b2;
+  --success: #0f9d6b;
+  --success-soft: #e3f6ee;
+  --warning: #b7791f;
+  --warning-soft: #fdf3e1;
+  --danger: #d4343f;
+  --danger-soft: #fdeaeb;
+  --ring: rgb(37 99 235 / 0.35);
+  --sidebar: #0b1220;
+  --sidebar-text: #aeb7c7;
+  --sidebar-text-strong: #f3f5f9;
+  --sidebar-hover: rgb(255 255 255 / 0.06);
+  --sidebar-active: rgb(37 99 235 / 0.18);
+  --sidebar-border: rgb(255 255 255 / 0.07);
+  --shadow-sm: 0 1px 2px rgb(14 21 37 / 0.05);
+  --shadow-md: 0 1px 2px rgb(14 21 37 / 0.04), 0 4px 16px rgb(14 21 37 / 0.06);
+  --shadow-lg: 0 8px 40px rgb(14 21 37 / 0.16);
+  --radius: 6px;
+  --radius-lg: 10px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #080d18;
+  --bg-subtle: #0b1220;
+  --surface: #0f1726;
+  --surface-2: #121b2c;
+  --surface-sunken: #0b1220;
+  --border: #1d2738;
+  --border-strong: #2a3649;
+  --text: #e8ecf3;
+  --text-muted: #97a2b6;
+  --text-faint: #647086;
+  --primary: #3b82f6;
+  --primary-hover: #5b95f8;
+  --primary-soft: rgb(59 130 246 / 0.14);
+  --primary-fg: #ffffff;
+  --accent: #22b8d6;
+  --success: #2fc48d;
+  --success-soft: rgb(47 196 141 / 0.13);
+  --warning: #e5a53a;
+  --warning-soft: rgb(229 165 58 / 0.13);
+  --danger: #f0616b;
+  --danger-soft: rgb(240 97 107 / 0.13);
+  --ring: rgb(59 130 246 / 0.45);
+  --sidebar: #060a13;
+  --sidebar-border: rgb(255 255 255 / 0.06);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-md: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 20px rgb(0 0 0 / 0.25);
+  --shadow-lg: 0 12px 48px rgb(0 0 0 / 0.5);
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-theme="system"] {
+    --bg: #080d18;
+    --bg-subtle: #0b1220;
+    --surface: #0f1726;
+    --surface-2: #121b2c;
+    --surface-sunken: #0b1220;
+    --border: #1d2738;
+    --border-strong: #2a3649;
+    --text: #e8ecf3;
+    --text-muted: #97a2b6;
+    --text-faint: #647086;
+    --primary: #3b82f6;
+    --primary-hover: #5b95f8;
+    --primary-soft: rgb(59 130 246 / 0.14);
+    --accent: #22b8d6;
+    --success: #2fc48d;
+    --success-soft: rgb(47 196 141 / 0.13);
+    --warning: #e5a53a;
+    --warning-soft: rgb(229 165 58 / 0.13);
+    --danger: #f0616b;
+    --danger-soft: rgb(240 97 107 / 0.13);
+    --ring: rgb(59 130 246 / 0.45);
+    --sidebar: #060a13;
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
+    --shadow-md: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 20px rgb(0 0 0 / 0.25);
+    --shadow-lg: 0 12px 48px rgb(0 0 0 / 0.5);
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-subtle: var(--bg-subtle);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-sunken: var(--surface-sunken);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-fg: var(--text);
+  --color-muted: var(--text-muted);
+  --color-faint: var(--text-faint);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-fg: var(--primary-fg);
+  --color-accent: var(--accent);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-fg: var(--sidebar-text);
+  --color-sidebar-fg-strong: var(--sidebar-text-strong);
+  --color-sidebar-hover: var(--sidebar-hover);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-sidebar-border: var(--sidebar-border);
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+  --radius-sm: 4px;
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius-lg);
+  --font-sans: var(--font-heebo), var(--font-assistant), Arial, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono-face), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --ease-out-soft: var(--ease);
+}
+
+/*
+ * Bidi: user content (names, titles, notes) may start with English or Hebrew. Cells and
+ * titles use dir="auto" in markup; isolated tokens (emails, codes, amounts) use <bdi>/.ltr.
+ */
+.ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.bidi-auto {
+  unicode-bidi: plaintext;
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+body {
+  font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--primary-soft);
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Skeleton shimmer */
+.skeleton {
+  background: linear-gradient(90deg, var(--surface-sunken) 0%, var(--border) 50%, var(--surface-sunken) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+  border-radius: 4px;
+}
+@keyframes shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.animate-in {
+  animation: fade-up 0.28s var(--ease) both;
+}
+
+/* Grid texture used on the sign-in screen, very low contrast */
+.grid-texture {
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

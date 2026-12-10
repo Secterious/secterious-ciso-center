@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "ciso-center",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "C:/Users/RonyAttias/.claude/secterious-ciso-center", "run", "dev"],
+      "port": 3200
+    }
+  ]
+}
