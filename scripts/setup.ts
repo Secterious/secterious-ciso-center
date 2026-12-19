@@ -1,8 +1,8 @@
 /**
  * First-run setup (run with the dev server stopped; PGlite allows one process at a time):
- *   npm run setup         -> .env.local, migrations, first admin
- *   npm run setup:demo    -> plus a full Hebrew demo data set (fictional organizations)
- * New account passwords are written to data/initial-credentials.txt (git-ignored).
+ *   npm run setup   -> .env.local, migrations, first admin account
+ * The database starts empty: clients, staff and everything else are added in the app.
+ * The admin password is written to data/initial-credentials.txt (git-ignored).
  */
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
@@ -20,275 +20,24 @@ for (const line of fs.readFileSync(envFile, "utf8").split(/\r?\n/)) {
   if (m && !process.env[m[1]]) process.env[m[1]] = m[2];
 }
 
-/* Deterministic pseudo-random so the demo looks the same on every machine. */
-let seed = 20261210;
-const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
-const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
-const int = (min: number, max: number) => min + Math.floor(rnd() * (max - min + 1));
-
-function todayIL() {
-  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
-  return `${p.year}-${p.month}-${p.day}`;
-}
-function addDays(iso: string, n: number) {
-  const d = new Date(iso + "T12:00:00Z");
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-}
-const ils = (n: number) => n * 100;
-
-const TASK_BANK: Record<string, string[]> = {
-  governance: ["עדכון מדיניות אבטחת מידע ארגונית", "הכנת מצגת לוועדת היגוי אבטחת מידע", "עדכון נוהל ניהול אירועי אבטחת מידע"],
-  risk: ["סקר סיכונים שנתי", "עדכון מרשם הסיכונים לרבעון", "הערכת סיכוני סייבר לפרויקט מעבר לענן"],
-  network: ["סגמנטציה של רשת הייצור", "בחינת חוקי חומת האש", "הקשחת נתבי הליבה"],
-  endpoint: ["השלמת פריסת EDR לכל תחנות הקצה", "הקשחת תצורת Windows לפי CIS", "בקרת התקנת עדכוני אבטחה חודשיים"],
-  identity: ["הטמעת MFA לכל משתמשי ה-VPN", "סקר הרשאות לחשבונות מועדפים", "הסרת משתמשים לא פעילים מ-Active Directory"],
-  cloud: ["סקירת תצורת אבטחה בסביבת Azure", "הגדרת התראות CSPM", "בחינת הרשאות IAM בסביבת AWS"],
-  appsec: ["סקירת קוד מאובטח לאפליקציית הלקוחות", "הטמעת WAF לפורטל האינטרנטי", "סקירת אבטחת API לשותפים עסקיים"],
-  data: ["מיפוי מאגרי מידע לפי תקנות הגנת הפרטיות", "הטמעת DLP לדואר יוצא", "סיווג מידע רגיש בשרתי הקבצים"],
-  soc: ["חיבור מקורות לוג ל-SIEM", "כתיבת תרחישי ניטור ל-SOC", "תרגיל תגובה לאירוע כופרה"],
-  bcp: ["בדיקת שחזור מגיבוי", "עדכון תוכנית המשכיות עסקית", "תרגול DR לאתר המשני"],
-  awareness: ["הדרכת מודעות לעובדים חדשים", "קמפיין דיוג מבוקר", "הדרכת הנהלה בנושא ניהול משברי סייבר"],
-  vendor: ["הערכת סיכוני ספק שירותי ענן", "שאלון אבטחת מידע לספקים קריטיים", "עדכון נספח אבטחת מידע בחוזי ספקים"],
-};
-const SUBTASKS = ["איסוף מידע וראיונות עם בעלי תפקידים", "ניתוח ממצאים וכתיבת המלצות", "הצגת התוצרים להנהלה"];
-const RISK_BANK: [string, string][] = [
-  ["היעדר MFA בגישה מרחוק למערכות ליבה", "identity"],
-  ["שרתים ללא עדכוני אבטחה קריטיים", "endpoint"],
-  ["חשיפת מידע רגיש דרך שיתוף קבצים בענן", "data"],
-  ["תלות בספק יחיד ללא הסכם SLA לאבטחת מידע", "vendor"],
-  ["גיבויים ללא בדיקת שחזור תקופתית", "bcp"],
-  ["הרשאות עודפות למשתמשי מחלקת IT", "identity"],
-  ["רשת OT ללא הפרדה מרשת ה-IT", "network"],
-  ["היעדר ניטור אירועים 24/7", "soc"],
-  ["דיוג ממוקד נגד חברי הנהלה", "awareness"],
-  ["פורטל אינטרנטי חשוף ללא WAF", "appsec"],
-  ["תצורת ענן שגויה החושפת אחסון לציבור", "cloud"],
-  ["מדיניות אבטחת מידע שלא עודכנה מעל שנתיים", "governance"],
-];
-const VENDORS: Record<string, [string, string][]> = {
-  SIEM: [["Microsoft", "Sentinel"], ["Splunk", "Enterprise Security"], ["IBM", "QRadar"]],
-  SOC: [["SECTERIOUS", "Managed SOC"]],
-  EDR: [["CrowdStrike", "Falcon"], ["SentinelOne", "Singularity"], ["Microsoft", "Defender for Endpoint"]],
-  XDR: [["Palo Alto Networks", "Cortex XDR"]],
-  WAF: [["Cloudflare", "WAF"], ["Imperva", "Cloud WAF"], ["F5", "Advanced WAF"]],
-  DLP: [["Forcepoint", "DLP"], ["Microsoft", "Purview DLP"]],
-  MFA: [["Okta", "Workforce Identity"], ["Microsoft", "Entra ID"], ["Cisco", "Duo"]],
-  NGFW: [["Check Point", "Quantum"], ["Palo Alto Networks", "PA-Series"], ["Fortinet", "FortiGate"]],
-  EMAIL: [["Proofpoint", "Email Protection"], ["Check Point", "Harmony Email"]],
-  PAM: [["CyberArk", "Privilege Cloud"]],
-  BACKUP: [["Veeam", "Backup & Replication"]],
-  VM: [["Tenable", "Tenable.io"], ["Qualys", "VMDR"]],
-  NAC: [["Forescout", "eyeSight"]],
-};
-
 async function main() {
   const { createDb } = await import("../src/db/client");
   const t = await import("../src/db/schema");
   const { hashPassword } = await import("../src/lib/crypto");
   const { db, close } = await createDb();
-  const creds: string[] = [];
-  const pw = () => randomBytes(12).toString("base64url");
 
-  async function ensureUser(email: string, name: string, role: (typeof t.roleEnum.enumValues)[number], title: string, capacity = 42) {
-    const [u] = await db.select({ id: t.users.id }).from(t.users).where(eq(t.users.email, email)).limit(1);
-    if (u) return u.id;
-    const password = pw();
-    const [row] = await db.insert(t.users).values({ email, name, role, title, weeklyCapacityHours: capacity, passwordHash: await hashPassword(password), locale: "he" }).returning({ id: t.users.id });
-    creds.push(`${email}  ${password}  (${role})`);
-    return row.id;
-  }
-
-  const adminId = await ensureUser((process.env.SEED_ADMIN_EMAIL ?? "admin@secterious.local").toLowerCase(), "מנהל מערכת", "admin", "מנהל מערכת", 20);
-
-  if (process.argv.includes("--demo")) {
-    const [already] = await db.select({ id: t.clients.id }).from(t.clients).limit(1);
-    if (already) {
-      console.log("Demo data already present; skipping.");
-    } else {
-      const today = todayIL();
-      const head = await ensureUser("michal.barak@secterious.local", "מיכל ברק", "ciso_head", "ראש מחלקת CISO", 40);
-      const vcisos = [
-        await ensureUser("uri.dahan@secterious.local", "אורי דהן", "vciso", "CISO מלווה בכיר"),
-        await ensureUser("noa.stern@secterious.local", "נועה שטרן", "vciso", "CISO מלווה"),
-        await ensureUser("yoav.cohen@secterious.local", "יואב כהן-לוי", "vciso", "CISO מלווה, מגזר פיננסי"),
-      ];
-      const analysts = [
-        await ensureUser("tamar.ezra@secterious.local", "תמר עזרא", "analyst", "אנליסטית אבטחת מידע"),
-        await ensureUser("ido.peretz@secterious.local", "עידו פרץ", "analyst", "חוקר מבדקי חדירה"),
-        await ensureUser("shira.malka@secterious.local", "שירה מלכה", "analyst", "אנליסטית GRC ורגולציה"),
-        await ensureUser("alon.gabay@secterious.local", "אלון גבאי", "analyst", "מהנדס אבטחת ענן"),
-      ];
-      await ensureUser("rinat.avraham@secterious.local", "רינת אברהם", "finance", "מנהלת כספים", 30);
-      const staff = [head, ...vcisos, ...analysts];
-
-      const CLIENTS = [
-        { name: "בנק גליל למשכנתאות", sector: "בנקאות ופיננסים", city: "חיפה", emp: 850, risk: "high", value: 420000, hours: 80, fw: ["boi361", "iso27001", "privacy_il"], lead: vcisos[2] },
-        { name: "מרכז רפואי השרון", sector: "בריאות", city: "כפר סבא", emp: 2300, risk: "critical", value: 360000, hours: 70, fw: ["privacy_il", "iso27001", "incd"], lead: vcisos[0] },
-        { name: "נמלי הדרום לוגיסטיקה", sector: "לוגיסטיקה ותשתיות", city: "אשדוד", emp: 1200, risk: "high", value: 290000, hours: 60, fw: ["incd", "iso27001"], lead: vcisos[0] },
-        { name: "אופק ביטוח וחיסכון", sector: "ביטוח", city: "רמת גן", emp: 640, risk: "medium", value: 310000, hours: 60, fw: ["cma", "privacy_il", "gdpr"], lead: vcisos[2] },
-        { name: "טכנו-מים מערכות", sector: "תעשייה ותשתיות מים", city: "יקנעם", emp: 320, risk: "medium", value: 180000, hours: 35, fw: ["iso27001", "incd"], lead: vcisos[1] },
-        { name: "עיריית נווה צפון", sector: "שלטון מקומי", city: "נווה צפון", emp: 900, risk: "high", value: 150000, hours: 40, fw: ["privacy_il", "incd"], lead: vcisos[1] },
-        { name: "קליקמרקט מסחר מקוון", sector: "קמעונאות ומסחר מקוון", city: "תל אביב-יפו", emp: 180, risk: "medium", value: 120000, hours: 25, fw: ["pci", "gdpr", "privacy_il"], lead: vcisos[1], status: "paused" },
-      ] as const;
-      const PROSPECTS = [
-        { name: "אלפא קרדיט פינטק", sector: "פינטק", city: "הרצליה", emp: 95, risk: "medium" },
-        { name: "רשת מרפאות חיוך", sector: "בריאות", city: "ירושלים", emp: 410, risk: "high" },
-        { name: "אגודת המים מעיינות", sector: "תשתיות מים", city: "עפולה", emp: 140, risk: "medium" },
-      ] as const;
-
-      const domainKeys = Object.keys(TASK_BANK);
-      const clientIds: string[] = [];
-      for (const c of CLIENTS) {
-        const [row] = await db.insert(t.clients).values({
-          name: c.name, sector: c.sector, city: c.city, employeeCount: c.emp, riskLevel: c.risk, status: "status" in c ? c.status : "active",
-          leadUserId: c.lead, contractValue: ils(c.value), currency: "ILS", monthlyHours: c.hours,
-          contractStart: addDays(today, -int(200, 700)), contractEnd: addDays(today, int(20, 400)),
-          contactName: pick(["אבי לוי", "דנה כהן", "משה פרידמן", "רונית שמעוני", "גיל אזולאי", "ליאת בן חיים", "עמית רוזנברג"]),
-          contactEmail: `ciso@client${clientIds.length + 1}.example`, contactPhone: `05${int(0, 8)}-${int(100, 999)}${int(1000, 9999)}`,
-          notes: "ארגון בדיוני לצורכי הדגמה בלבד.",
-        }).returning({ id: t.clients.id });
-        clientIds.push(row.id);
-        // Team: lead + 2 analysts + sometimes the head
-        const team = new Set<string>([c.lead, analysts[clientIds.length % 4], analysts[(clientIds.length + 1) % 4]]);
-        if (clientIds.length <= 2) team.add(head);
-        await db.insert(t.clientMembers).values([...team].map((userId) => ({ clientId: row.id, userId })));
-        const teamArr = [...team];
-        // Domains
-        const doms = [...domainKeys].sort(() => rnd() - 0.5).slice(0, int(5, 7));
-        await db.insert(t.clientDomains).values(doms.map((k) => ({ clientId: row.id, domainKey: k, maturity: int(1, 4), ownerUserId: pick(teamArr) })));
-        // Plans
-        const [plan] = await db.insert(t.workPlans).values({ clientId: row.id, title: `תוכנית עבודה שנתית 2026 - ${c.name}`, year: 2026, status: "active" }).returning({ id: t.workPlans.id });
-        await db.insert(t.workPlans).values({ clientId: row.id, title: `תוכנית עבודה שנתית 2027 - ${c.name}`, year: 2027, status: "draft" });
-        // Tasks + subtasks
-        for (const dk of doms) {
-          for (const title of TASK_BANK[dk].slice(0, int(1, 3))) {
-            const status = pick(["todo", "in_progress", "in_progress", "review", "done", "done", "blocked"] as const);
-            const due = addDays(today, int(-20, 60));
-            const [task] = await db.insert(t.tasks).values({
-              clientId: row.id, planId: plan.id, domainKey: dk, title, assigneeId: pick(teamArr), status, priority: pick(["low", "medium", "medium", "high", "urgent"] as const),
-              dueDate: due, estimateHours: pick([4, 6, 8, 12, 16, 24]), createdBy: c.lead, completedAt: status === "done" ? new Date() : null,
-              description: `במסגרת תוכנית העבודה של ${c.name}. יש לתעד את התוצרים בתיקיית הלקוח ולעדכן את ה-CISO המלווה.`,
-            }).returning({ id: t.tasks.id });
-            if (rnd() < 0.45) {
-              let i = 0;
-              for (const st of SUBTASKS) {
-                await db.insert(t.tasks).values({
-                  clientId: row.id, planId: plan.id, parentId: task.id, domainKey: dk, title: st, assigneeId: pick(teamArr),
-                  status: status === "done" ? "done" : i === 0 ? "done" : pick(["todo", "in_progress"] as const), priority: "medium", dueDate: addDays(due, -10 + i * 4), estimateHours: pick([2, 3, 4]), createdBy: c.lead,
-                });
-                i++;
-              }
-            }
-            if (rnd() < 0.3) {
-              await db.insert(t.taskComments).values([
-                { taskId: task.id, userId: c.lead, body: "עדכנתי את איש הקשר אצל הלקוח. נדרש אישור מנהל ה-IT לפני שממשיכים." },
-                { taskId: task.id, userId: pick(teamArr), body: "התקבל אישור. אתחיל בביצוע השבוע ואעדכן כאן." },
-              ]);
-            }
-          }
-        }
-        // Systems
-        const cats = ["SIEM", "EDR", "MFA", "NGFW", "EMAIL", "BACKUP", ...["WAF", "DLP", "PAM", "VM", "XDR", "SOC", "NAC"].sort(() => rnd() - 0.5).slice(0, int(2, 5))];
-        for (const cat of cats) {
-          const [vendor, product] = pick(VENDORS[cat]);
-          const status = pick(["active", "active", "active", "partial", "planned", "missing"] as const);
-          await db.insert(t.protectionSystems).values({
-            clientId: row.id, category: cat, vendor: status === "missing" ? null : vendor, product: status === "missing" ? null : product, status,
-            coverage: status === "active" ? int(85, 100) : status === "partial" ? int(40, 75) : 0,
-            renewalDate: status === "missing" || status === "planned" ? null : addDays(today, int(5, 330)), annualCost: status === "missing" ? null : ils(int(15, 140) * 1000),
-            currency: pick(["ILS", "ILS", "USD"] as const),
-          });
-        }
-        // Risks
-        for (const [title, dk] of [...RISK_BANK].sort(() => rnd() - 0.5).slice(0, int(3, 6))) {
-          await db.insert(t.risks).values({
-            clientId: row.id, title, domainKey: dk, likelihood: int(2, 5), impact: int(2, 5), status: pick(["open", "open", "treating", "treating", "accepted", "closed"] as const),
-            treatment: pick(["הפחתה: הטמעת בקרה טכנולוגית", "הפחתה: עדכון נוהל והדרכה", "העברה: ביטוח סייבר", "קבלה: אושר על ידי ההנהלה"]), ownerUserId: pick(teamArr), dueDate: addDays(today, int(-10, 120)),
-          });
-        }
-        // Compliance
-        for (const fw of c.fw) {
-          const score = int(35, 96);
-          await db.insert(t.compliance).values({ clientId: row.id, framework: fw, score, status: score >= 85 ? "compliant" : score >= 60 ? "partial" : "gap", nextAudit: addDays(today, int(10, 240)) });
-        }
-        // Assessments
-        const types = ["risk_survey", "pentest_external", "pentest_web", "pentest_internal", "gap_analysis", "red_team"] as const;
-        for (let i = 0; i < int(1, 3); i++) {
-          const type = pick([...types]);
-          const st = pick(["planned", "in_progress", "reporting", "delivered", "delivered"] as const);
-          const start = st === "planned" ? addDays(today, int(10, 60)) : addDays(today, -int(5, 120));
-          const done = st === "delivered" || st === "reporting";
-          await db.insert(t.assessments).values({
-            clientId: row.id, type, title: `${({ risk_survey: "סקר סיכוני סייבר", pentest_external: "מבדק חדירה חיצוני", pentest_web: "מבדק חדירה לפורטל הלקוחות", pentest_internal: "מבדק חדירה לרשת הפנימית", gap_analysis: "ניתוח פערים מול הרגולציה", red_team: "תרגיל Red Team" })[type]} ${2026}`,
-            status: st, leadUserId: pick([analysts[1], c.lead]), startDate: start, endDate: addDays(start, int(7, 30)),
-            critical: done ? int(0, 3) : 0, high: done ? int(1, 7) : 0, medium: done ? int(3, 14) : 0, low: done ? int(2, 20) : 0, price: ils(int(25, 160) * 1000), currency: "ILS",
-          });
-        }
-      }
-      // Prospects
-      const prospectIds: string[] = [];
-      for (const p of PROSPECTS) {
-        const [row] = await db.insert(t.clients).values({ name: p.name, sector: p.sector, city: p.city, employeeCount: p.emp, riskLevel: p.risk, status: "prospect", leadUserId: head, currency: "ILS", notes: "ארגון בדיוני לצורכי הדגמה בלבד.", contactName: pick(["אורית גולן", "יוסי מזרחי", "הילה ברגר"]) }).returning({ id: t.clients.id });
-        prospectIds.push(row.id);
-      }
-      // Opportunities
-      const OPPS: [number, string, string, string, number, number][] = [
-        [7, "ליווי CISO במיקור חוץ ועמידה ברגולציה", "vciso", "proposal", 240000, 50],
-        [7, "מבדק חדירה לאפליקציית ההלוואות", "pentest", "negotiation", 65000, 70],
-        [8, "סקר סיכונים ותקנות הגנת הפרטיות", "risk_survey", "qualified", 80000, 35],
-        [8, "SOC מנוהל לרשת המרפאות", "soc", "lead", 420000, 15],
-        [9, "ניתוח פערים לפי תורת ההגנה", "compliance", "lead", 45000, 20],
-        [0, "תרגיל Red Team שנתי", "red_team", "proposal", 180000, 55],
-        [1, "הרחבת SOC מנוהל לבתי החולים הסמוכים", "soc", "negotiation", 350000, 65],
-        [3, "תוכנית מודעות לסוכני הביטוח", "awareness", "won", 60000, 100],
-        [2, "מבדק חדירה למערכות OT בנמל", "pentest", "qualified", 140000, 40],
-        [5, "תגובה לאירוע והקשחה לאחר אירוע", "ir", "lost", 90000, 0],
-      ];
-      const all = [...clientIds, ...prospectIds];
-      for (const [ci, title, service, stage, value, prob] of OPPS) {
-        await db.insert(t.opportunities).values({ clientId: all[ci], title, service, stage: stage as never, value: ils(value), currency: "ILS", probability: prob, expectedClose: addDays(today, int(-10, 120)), ownerUserId: pick([head, ...vcisos]) });
-      }
-      // Time entries: last 3 work weeks, Sunday to Thursday
-      const memberships = await db.select().from(t.clientMembers);
-      for (const uid of staff) {
-        const mine = memberships.filter((m) => m.userId === uid).map((m) => m.clientId);
-        if (!mine.length) continue;
-        for (let back = 21; back >= 0; back--) {
-          const d = addDays(today, -back);
-          const dow = new Date(d + "T12:00:00Z").getUTCDay();
-          if (dow > 4) continue;
-          let left = int(6, 9);
-          while (left > 0) {
-            const h = Math.min(left, pick([1, 2, 2, 3, 4]));
-            left -= h;
-            const clientId = pick(mine);
-            await db.insert(t.timeEntries).values({
-              userId: uid, clientId, workDate: d, hours: h, billable: rnd() > 0.15,
-              description: pick(["פגישת עבודה עם צוות ה-IT של הלקוח", "כתיבת נוהל ועדכון מסמכי מדיניות", "ניתוח התראות SIEM", "הכנת דוח לוועדת היגוי", "בדיקת תצורות והקשחה", "ליווי ספק בהטמעת בקרה"]),
-              status: back > 6 ? "approved" : "submitted", approvedBy: back > 6 ? head : null,
-            });
-          }
-        }
-      }
-      // Notifications
-      for (const uid of staff) {
-        await db.insert(t.notifications).values([
-          { userId: uid, kind: "task.assigned", title: "שויכה אליך משימה חדשה", body: "בחינת חוקי חומת האש", href: "/me" },
-          { userId: uid, kind: "audit.soon", title: "ביקורת ISO 27001 בעוד 14 יום", body: "בנק גליל למשכנתאות", href: "/risks" },
-        ]);
-      }
-      console.log("Hebrew demo data created (fictional organizations).");
-    }
-  }
-  void adminId;
-
-  if (creds.length) {
+  const email = (process.env.SEED_ADMIN_EMAIL ?? "admin@secterious.local").toLowerCase();
+  const [existing] = await db.select({ id: t.users.id }).from(t.users).where(eq(t.users.email, email)).limit(1);
+  if (existing) {
+    console.log("Admin account already exists; nothing to create.");
+  } else {
+    const password = randomBytes(12).toString("base64url");
+    await db.insert(t.users).values({ email, name: "מנהל מערכת", role: "admin", title: "מנהל מערכת", weeklyCapacityHours: 20, passwordHash: await hashPassword(password), locale: "he" });
     const dir = path.resolve(process.env.DATA_DIR ?? "data");
     fs.mkdirSync(dir, { recursive: true });
-    fs.appendFileSync(path.join(dir, "initial-credentials.txt"), `# ${new Date().toISOString()}  change these after first sign-in\n${creds.join("\n")}\n`);
-    console.log(`New account credentials written to ${path.join(dir, "initial-credentials.txt")}`);
-  } else console.log("Accounts already exist; nothing to create.");
+    fs.appendFileSync(path.join(dir, "initial-credentials.txt"), `# ${new Date().toISOString()}  change this after first sign-in\n${email}  ${password}  (admin)\n`);
+    console.log(`Admin credentials written to ${path.join(dir, "initial-credentials.txt")}`);
+  }
   await close();
 }
 

@@ -14,7 +14,7 @@ export function DateInput({ name, defaultValue, required, id, className }: { nam
       defaultValue={defaultValue ? fmtDate(defaultValue) : ""}
       placeholder="DD/MM/YYYY"
       inputMode="numeric"
-      pattern="\d{1,2}[/.\-]\d{1,2}[/.\-]\d{4}"
+      pattern="\d{1,2}[.\/\-]\d{1,2}[.\/\-]\d{4}"
       dir="ltr"
       className={cn(
         "tabular h-9 w-full rounded-md border border-border-strong bg-surface px-3 text-end text-sm text-fg shadow-sm placeholder:text-faint focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-[var(--ring)] rtl:text-end ltr:text-start",

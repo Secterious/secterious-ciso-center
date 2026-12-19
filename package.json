@@ -10,7 +10,6 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "setup": "tsx scripts/setup.ts",
-    "setup:demo": "tsx scripts/setup.ts --demo",
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
